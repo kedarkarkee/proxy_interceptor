@@ -19,7 +19,9 @@ import (
 const desktopAvailable = true
 
 // desktop implements api.Desktop with native dialogs via the Wails runtime.
-type desktop struct{ ctx atomic.Pointer[context.Context] }
+type desktop struct {
+	ctx atomic.Pointer[context.Context]
+}
 
 var errNotReady = errors.New("window not ready yet")
 

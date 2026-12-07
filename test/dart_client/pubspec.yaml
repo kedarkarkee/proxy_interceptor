@@ -1,0 +1,7 @@
+name: proxy_interceptor_dart_client
+description: End-to-end client that mimics the Flutter app's Dio setup.
+publish_to: none
+environment:
+  sdk: ^3.7.0
+dependencies:
+  dio: ^5.7.0
