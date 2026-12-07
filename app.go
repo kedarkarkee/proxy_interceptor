@@ -85,6 +85,7 @@ func newApp(opts appOptions) (*app, error) {
 		ConfigDir: dir,
 		Version:   version,
 		Static:    web.Static(),
+		Log:       log,
 	}, cfg)
 	return &app{opts: opts, log: log, store: store, ca: authority, proxy: p, api: srv}, nil
 }

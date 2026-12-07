@@ -1,20 +1,20 @@
-# Build output
-/build/bin/
-/dist/
-*.exe
-*.test
-*.out
 
+# Build output
+# Dart test client
+# Local Claude settings
 # OS / editor
+*.exe
+*.out
+*.test
 .DS_Store
+.claude/settings.local.json
 .idea/
 .vscode/
-
-# Dart test client
+/build/bin/
+/dist/
+dist/
 test/dart_client/.dart_tool/
 test/dart_client/pubspec.lock
-
-# Local Claude settings
-.claude/settings.local.json
 test/ui/node_modules/
 test/ui/screenshots/
+web/wailsjs/

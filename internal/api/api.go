@@ -8,6 +8,7 @@ import (
 	"fmt"
 	"io"
 	"io/fs"
+	"log/slog"
 	"mime"
 	"mime/multipart"
 	"net"
@@ -48,7 +49,8 @@ type Server struct {
 	Version   string
 	Static    fs.FS // frontend files; may be nil in tests
 	Desktop   Desktop
-	UIURL     string // URL of the local UI server, shown for "open in browser"
+	UIURL     string       // URL of the local UI server, shown for "open in browser"
+	Log       *slog.Logger // optional; requests are logged at debug level
 
 	mu       sync.Mutex
 	cfg      config.Config
@@ -69,6 +71,9 @@ func New(s *Server, cfg config.Config) *Server {
 // only loopback (or the desktop webview) hosts are accepted, and state
 // changing requests from foreign origins are refused.
 func (s *Server) ServeHTTP(w http.ResponseWriter, r *http.Request) {
+	if s.Log != nil {
+		s.Log.Debug("ui request", "method", r.Method, "host", r.Host, "path", r.URL.Path)
+	}
 	if !allowedHost(r.Host) {
 		http.Error(w, "forbidden host", http.StatusForbidden)
 		return
