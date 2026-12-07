@@ -16,3 +16,5 @@ test/dart_client/pubspec.lock
 
 # Local Claude settings
 .claude/settings.local.json
+test/ui/node_modules/
+test/ui/screenshots/

@@ -1,0 +1,8 @@
+{
+  "name": "proxy-interceptor-ui-smoke",
+  "private": true,
+  "type": "module",
+  "description": "Browser smoke test for the Proxy Interceptor UI (test-only; the app itself has no Node dependency)",
+  "scripts": { "smoke": "node smoke.mjs" },
+  "devDependencies": { "puppeteer-core": "^24.0.0" }
+}
