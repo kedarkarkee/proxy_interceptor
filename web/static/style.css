@@ -118,9 +118,15 @@ main { flex: 1; min-height: 0; display: flex; }
 .qr-card img { image-rendering: pixelated; background: #fff; padding: 8px; border-radius: 6px; border: 1px solid var(--border-soft); }
 pre.code { background: var(--bg-code); border: 1px solid var(--border-soft); border-radius: 6px; padding: 10px; overflow: auto; margin: 8px 0; white-space: pre; }
 .clients { margin: 6px 0 12px; display: flex; flex-direction: column; gap: 6px; }
-.client { display: grid; grid-template-columns: 10px auto 1fr auto; gap: 8px; align-items: center; font-size: 12px; }
+.client { display: grid; grid-template-columns: 10px 1fr auto auto; gap: 8px; align-items: center; font-size: 12px; padding: 3px 0; }
+.client .dot { opacity: .45; }
+.client.recent .dot { opacity: 1; }
+.dev-text { min-width: 0; }
+.dev-name { cursor: text; border-bottom: 1px dashed transparent; }
+.dev-name:hover { border-bottom-color: var(--text-faint); }
+.dev-rename { width: 100%; font-size: 12px; }
+.dev-meta { color: var(--text-dim); white-space: nowrap; }
 .client .dot { width: 8px; height: 8px; border-radius: 50%; background: var(--text-faint); }
-.client.recent .dot { background: var(--ok); }
 .client .ua { color: var(--text-dim); overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
 .empty { color: var(--text-faint); font-size: 12px; }
 .howto { display: grid; grid-template-columns: repeat(auto-fit, minmax(230px, 1fr)); gap: 16px; margin-top: 12px; }
@@ -136,7 +142,13 @@ pre.code { background: var(--bg-code); border: 1px solid var(--border-soft); bor
 .check { display: inline-flex; align-items: center; gap: 4px; white-space: nowrap; font-size: 12px; }
 .record .rec-dot { width: 12px; height: 12px; border-radius: 50%; background: var(--err); display: block; }
 .record.paused .rec-dot { background: var(--text-faint); }
-.type-chips { display: flex; gap: 2px; padding: 3px 8px; border-bottom: 1px solid var(--border); background: var(--bg-toolbar); flex: none; flex-wrap: wrap; }
+.chip-row { display: flex; justify-content: space-between; align-items: center; gap: 12px; border-bottom: 1px solid var(--border); background: var(--bg-toolbar); flex: none; flex-wrap: wrap; }
+.type-chips { display: flex; gap: 2px; padding: 3px 8px; flex-wrap: wrap; align-items: center; }
+.chips-label { color: var(--text-faint); font-size: 12px; margin-right: 4px; }
+.dev-chip { display: inline-flex; align-items: center; gap: 5px; max-width: 260px; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; }
+.dev-dot { display: inline-block; flex: none; width: 8px; height: 8px; border-radius: 50%; margin-right: 5px; vertical-align: 0; }
+.dev-chip .dev-dot { margin-right: 0; }
+.meta-note { color: var(--text-faint); }
 .chip { border: 0; background: none; padding: 1px 8px; border-radius: 3px; cursor: pointer; font-size: 12px; color: var(--text-dim); }
 .chip:hover { background: var(--bg-hover); }
 .chip.on { background: var(--border-soft); color: var(--text); }

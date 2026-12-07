@@ -73,6 +73,93 @@ function ago(iso) {
   return Math.floor(s / 3600) + 'h ago';
 }
 
+// ---------------------------------------------------------------- devices
+// Devices are identified by the X-QA-Device header the app sends; requests
+// without it are attributed by IP on the server. Key = header value, or
+// "ip:<addr>" for devices that never sent it (same as ClientInfo.id).
+const DEVICE_COLORS = ['#1a73e8', '#e8710a', '#188038', '#d01884', '#9334e6', '#12b5cb', '#c5221f', '#7cb342', '#f9ab00', '#5f6368'];
+
+function clientIP(s) { return (s.clientAddr || '').replace(/:\d+$/, '').replace(/^\[|\]$/g, ''); }
+function deviceKey(s) { return s.device || 'ip:' + clientIP(s); }
+function deviceColor(key) {
+  if (!state.deviceColors.has(key)) state.deviceColors.set(key, DEVICE_COLORS[state.deviceColors.size % DEVICE_COLORS.length]);
+  return state.deviceColors.get(key);
+}
+function deviceName(key) {
+  const c = state.clientsById.get(key);
+  if (c) return c.name;
+  return key.startsWith('ip:') ? key.slice(3) : key;
+}
+function multiDevice() { return state.clientsById.size > 1; }
+
+function renderClientsList(st) {
+  const list = $('#clientsList');
+  if (list.contains(document.activeElement) && document.activeElement.tagName === 'INPUT') return; // renaming
+  if (!st.clients.length) {
+    list.replaceChildren(h('div', { class: 'empty' }, 'No device has used the proxy yet.'));
+    return;
+  }
+  list.replaceChildren(...st.clients.map(c => {
+    const recent = Date.now() - new Date(c.lastSeen).getTime() < 30000;
+    const sub = [c.label && c.device ? c.device : null, c.ip, c.device ? null : (c.userAgent || null)].filter(Boolean).join(' · ');
+    const name = h('b', { class: 'dev-name', title: 'Click to rename' }, c.name);
+    const row = h('div', { class: 'client' + (recent ? ' recent' : ''), title: (c.device ? 'X-QA-Device: ' + c.device + '\n' : '') + (c.userAgent || '') },
+      h('span', { class: 'dot', style: { background: deviceColor(c.id) } }),
+      h('div', { class: 'dev-text' }, name, h('div', { class: 'ua' }, sub)),
+      h('span', { class: 'mono dev-meta' }, `${c.requests} req · ${ago(c.lastSeen)}`),
+      h('button', { class: 'link-btn', title: 'Show only this device in the Network view',
+        onclick: () => { state.devices = new Set([c.id]); renderDeviceChips(); applyFilter(); setView('network'); } }, 'view'));
+    name.addEventListener('click', () => startRename(c, name));
+    return row;
+  }));
+}
+
+function startRename(c, nameEl) {
+  const input = h('input', { class: 'dev-rename', value: c.label || '', placeholder: c.device || c.ip, maxlength: '100' });
+  let done = false;
+  const finish = async (save) => {
+    if (done) return;
+    done = true;
+    if (save) {
+      try { await api('/api/clients/label', { method: 'PUT', body: { id: c.id, label: input.value } }); }
+      catch (e) { toast(e.message); }
+    }
+    input.blur();
+    refreshStatus();
+  };
+  input.addEventListener('keydown', e => {
+    if (e.key === 'Enter') finish(true);
+    if (e.key === 'Escape') { e.stopPropagation(); finish(false); }
+  });
+  input.addEventListener('blur', () => finish(true));
+  nameEl.replaceWith(input);
+  input.focus();
+  input.select();
+}
+
+function renderDeviceChips() {
+  const box = $('#deviceChips');
+  const clients = [...state.clientsById.values()];
+  for (const k of [...state.devices]) if (!state.clientsById.has(k)) state.devices.delete(k);
+  const sig = clients.map(c => c.id + '=' + c.name).join('|') + '#' + [...state.devices].join('|');
+  if (box.dataset.sig === sig) return;
+  box.dataset.sig = sig;
+  box.hidden = clients.length === 0;
+  const toggle = (id) => {
+    if (state.devices.has(id)) state.devices.delete(id); else state.devices.add(id);
+    renderDeviceChips();
+    applyFilter();
+  };
+  box.replaceChildren(h('span', { class: 'chips-label' }, 'Devices:'),
+    h('button', { class: 'chip' + (state.devices.size === 0 ? ' on' : ''), title: 'Show all devices',
+      onclick: () => { state.devices.clear(); renderDeviceChips(); applyFilter(); } }, 'All'),
+    ...clients.map(c => h('button', {
+      class: 'chip dev-chip' + (state.devices.has(c.id) ? ' on' : ''),
+      title: (c.device || c.ip) + ' — click to toggle',
+      onclick: () => toggle(c.id),
+    }, h('span', { class: 'dev-dot', style: { background: deviceColor(c.id) } }), c.name)));
+}
+
 function b64ToBytes(b64) {
   const bin = atob(b64 || '');
   const out = new Uint8Array(bin.length);
@@ -158,7 +245,9 @@ const state = {
   filterFn: () => true,
   type: 'all',
   errorsOnly: false,
-  client: '',
+  devices: new Set(), // selected device keys; empty = all devices
+  clientsById: new Map(), // device key -> client view from /api/status
+  deviceColors: new Map(),
   stickBottom: true,
   bodyCache: new Map(), // `${id}:${seq}:${which}` -> {text|bytes, headers}
   addr: localStorage.getItem('addr') || '',
@@ -254,30 +343,16 @@ if (flavor.isDev) {
   }
   $('#caFingerprint').textContent = st.ca.subject + ' · SHA-256 ' + st.ca.fingerprint;
 
-  // Clients
-  const list = $('#clientsList');
-  if (!st.clients.length) {
-    list.replaceChildren(h('div', { class: 'empty' }, 'No device has used the proxy yet.'));
-  } else {
-    list.replaceChildren(...st.clients.map(c => {
-      const recent = Date.now() - new Date(c.lastSeen).getTime() < 30000;
-      return h('div', { class: 'client' + (recent ? ' recent' : ''), title: c.userAgent },
-        h('span', { class: 'dot' }), h('b', { class: 'mono' }, c.ip),
-        h('span', { class: 'ua' }, c.userAgent || ''),
-        h('span', { class: 'mono' }, `${c.requests} req · ${ago(c.lastSeen)}`));
-    }));
+  // Devices
+  const namesSig = st.clients.map(c => c.id + '=' + c.name).join('|');
+  state.clientsById = new Map(st.clients.map(c => [c.id, c]));
+  st.clients.forEach(c => deviceColor(c.id));
+  renderClientsList(st);
+  renderDeviceChips();
+  if (namesSig !== state.namesSig) {
+    state.namesSig = namesSig;
+    renderTable();
   }
-  // Client filter dropdown in the network view
-  const cf = $('#clientFilter');
-  const sig = st.clients.map(c => c.ip).sort().join(',');
-  if (cf.dataset.sig !== sig) {
-    cf.dataset.sig = sig;
-    const cur = cf.value;
-    cf.replaceChildren(h('option', { value: '' }, 'All devices'),
-      ...st.clients.map(c => h('option', { value: c.ip }, c.ip)));
-    cf.value = cur;
-  }
-  cf.hidden = st.clients.length < 2 && !state.client;
 
   $('#recordBtn').classList.toggle('paused', st.paused);
   $('#recordBtn').title = st.paused ? 'Recording paused — click to resume' : 'Recording — click to pause';
@@ -378,7 +453,7 @@ function parseFilter(text) {
     const neg = tok.length > 1 && tok.startsWith('-');
     if (neg) tok = tok.slice(1);
     let p;
-    const m = /^(method|status|domain|host|client|is|larger-than|scheme|type):(.*)$/i.exec(tok);
+    const m = /^(method|status|domain|host|client|device|is|larger-than|scheme|type):(.*)$/i.exec(tok);
     if (m && m[2]) {
       const v = m[2].toLowerCase();
       switch (m[1].toLowerCase()) {
@@ -387,7 +462,8 @@ function parseFilter(text) {
         case 'domain': case 'host':
           p = v.startsWith('*.') ? (s => s.host.toLowerCase().endsWith(v.slice(1))) : (s => s.host.toLowerCase().includes(v));
           break;
-        case 'client': p = s => (s.clientAddr || '').startsWith(v); break;
+        case 'client': p = s => clientIP(s).startsWith(v); break;
+        case 'device': p = s => deviceName(deviceKey(s)).toLowerCase().includes(v) || (s.device || '').toLowerCase().includes(v); break;
         case 'scheme': p = s => s.scheme === v; break;
         case 'type': p = s => s.resourceType === v; break;
         case 'larger-than': { const n = parseSize(v); p = s => s.respSize > n; break; }
@@ -414,7 +490,7 @@ const SORTERS = {
   status: s => s.status,
   host: s => s.host,
   type: s => s.resourceType,
-  client: s => s.clientAddr,
+  device: s => deviceName(deviceKey(s)).toLowerCase(),
   size: s => s.respSize,
   time: s => s.duration,
   waterfall: s => s.id,
@@ -425,7 +501,7 @@ function applyFilter() {
   for (const s of state.entries.values()) {
     if (state.type !== 'all' && s.resourceType !== state.type) continue;
     if (state.errorsOnly && !isError(s)) continue;
-    if (state.client && !(s.clientAddr || '').startsWith(state.client + ':')) continue;
+    if (state.devices.size && !state.devices.has(deviceKey(s))) continue;
     if (!state.filterFn(s)) continue;
     out.push(s);
   }
@@ -449,7 +525,7 @@ const COLS = [
   { key: 'status', label: 'Status', width: '64px' },
   { key: 'host', label: 'Domain', width: 'minmax(110px, 1.3fr)' },
   { key: 'type', label: 'Type', width: '78px' },
-  { key: 'client', label: 'Client', width: '110px' },
+  { key: 'device', label: 'Device', width: 'minmax(150px, 1.4fr)' },
   { key: 'size', label: 'Size', width: '74px' },
   { key: 'time', label: 'Time', width: '74px' },
   { key: 'waterfall', label: 'Waterfall', width: 'minmax(100px, 1.4fr)' },
@@ -514,7 +590,11 @@ function cell(col, s) {
     case 'status': return h('div', { class: 'td', title: s.error || '' }, statusLabel(s));
     case 'host': return h('div', { class: 'td', title: s.host }, s.host);
     case 'type': return h('div', { class: 'td' }, s.resourceType);
-    case 'client': return h('div', { class: 'td mono' }, (s.clientAddr || '').replace(/:\d+$/, ''));
+    case 'device': {
+      const key = deviceKey(s);
+      return h('div', { class: 'td', title: (s.device ? 'X-QA-Device: ' + s.device + '\n' : '') + 'IP: ' + clientIP(s) },
+        h('span', { class: 'dev-dot', style: { background: deviceColor(key) } }), deviceName(key));
+    }
     case 'size': return h('div', { class: 'td num', title: `${s.respSize} bytes` }, fmtSize(s.respSize));
     case 'time': return h('div', { class: 'td num' }, s.duration >= 0 ? fmtMs(s.duration) : 'Pending');
     case 'waterfall': {
@@ -564,7 +644,9 @@ function drawTable() {
     if (s.id === state.selectedId) cls.push('selected');
     if (isError(s)) cls.push('err');
     else if (s.state === 'pending') cls.push('pending');
-    const row = h('div', { class: cls.join(' '), style: { top: i * ROW_H + 'px' }, 'data-id': s.id },
+    const style = { top: i * ROW_H + 'px' };
+    if (multiDevice()) style.boxShadow = `inset 3px 0 0 ${deviceColor(deviceKey(s))}`;
+    const row = h('div', { class: cls.join(' '), style, 'data-id': s.id },
       cols.map(c => cell(c, s)));
     frag.append(row);
   }
@@ -704,7 +786,12 @@ function renderHeaders(d) {
     ['Request Method', d.method],
     ['Status Code', st],
     d.remoteAddr && ['Remote Address', d.remoteAddr],
-    ['Client', d.clientAddr],
+    ['Device', h('span', null,
+      h('span', { class: 'dev-dot', style: { background: deviceColor(deviceKey(d)) } }), deviceName(deviceKey(d)),
+      d.device && deviceName(deviceKey(d)) !== d.device ? h('span', { class: 'meta-note' }, '  (' + d.device + ')') : null,
+      d.deviceInferred ? h('span', { class: 'meta-note' }, '  — inferred from IP; this request had no X-QA-Device header') : null,
+      !d.device ? h('span', { class: 'meta-note' }, '  — no X-QA-Device header seen from this IP') : null)],
+    ['Client IP', d.clientAddr],
     ['Protocol', [d.proto, d.respProto].filter(Boolean).join(' → ') || '—'],
     ['HTTPS', d.intercepted ? 'Decrypted by proxy' : (d.scheme === 'https' || d.kind === 'tunnel' ? 'Not decrypted' : 'Plain HTTP')],
     ['Started', new Date(d.startedAt).toLocaleString()],
@@ -1056,6 +1143,7 @@ function showContextMenu(x, y, id) {
     item('Export this request as HAR…', () => exportHAR([id])),
     item(`Export ${state.filtered.length} filtered requests as HAR…`, () => exportHAR(state.filtered.map(x => x.id))),
     h('hr'),
+    item(`Show only device: ${deviceName(deviceKey(s))}`, () => { state.devices = new Set([deviceKey(s)]); renderDeviceChips(); applyFilter(); }),
     item(`Filter: domain:${s.host}`, () => setFilter(`domain:${s.host}`)),
     item(`Hide domain ${s.host}`, () => setFilter(($('#filterInput').value + ` -domain:${s.host}`).trim())),
     h('hr'),
@@ -1187,7 +1275,6 @@ function init() {
     filterTimer = setTimeout(() => setFilter(e.target.value), 120);
   });
   $('#errorsOnly').addEventListener('change', e => { state.errorsOnly = e.target.checked; applyFilter(); });
-  $('#clientFilter').addEventListener('change', e => { state.client = e.target.value; applyFilter(); });
   $('#exportHar').addEventListener('click', () => exportHAR(state.filtered.map(s => s.id)));
   $('#typeChips').replaceChildren(...TYPES.map(([k, label]) => h('button', {
     class: 'chip' + (k === state.type ? ' on' : ''), 'data-type': k,

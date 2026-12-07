@@ -109,13 +109,15 @@
         <svg viewBox="0 0 24 24" width="16" height="16"><path fill="currentColor" d="M12 2a10 10 0 1 0 0 20 10 10 0 0 0 0-20Zm0 2a8 8 0 0 1 6.3 12.9L7.1 5.7A8 8 0 0 1 12 4Zm-6.3 3.1 11.2 11.2A8 8 0 0 1 5.7 7.1Z"/></svg>
       </button>
       <span class="sep"></span>
-      <input type="search" id="filterInput" placeholder="Filter  (e.g. login  method:POST  status:4xx  -analytics  domain:api.example.com)" spellcheck="false">
+      <input type="search" id="filterInput" placeholder="Filter  (e.g. login  method:POST  status:4xx  device:pixel  -analytics  domain:api.example.com)" spellcheck="false">
       <label class="check"><input type="checkbox" id="errorsOnly"> Errors</label>
-      <select id="clientFilter" title="Filter by device"><option value="">All devices</option></select>
       <span class="sep"></span>
       <button class="btn small" id="exportHar" title="Export the filtered requests as HAR">Export HAR</button>
     </div>
-    <div class="type-chips" id="typeChips"></div>
+    <div class="chip-row">
+      <div class="type-chips" id="typeChips"></div>
+      <div class="type-chips dev-chips" id="deviceChips" hidden></div>
+    </div>
     <div class="net-body" id="netBody">
       <div class="table-pane" id="tablePane">
         <div class="thead" id="thead"></div>

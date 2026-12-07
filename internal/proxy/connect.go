@@ -180,18 +180,21 @@ func (p *Proxy) recordHandshakeFailure(target, host, clientAddr string, err erro
 		msg += " Future connections to this host will be tunnelled without decryption."
 	}
 	now := time.Now()
+	dev := p.devices.identify(clientAddr, "", "")
 	p.store.Add(&capture.Entry{
-		Kind:       capture.KindTunnel,
-		State:      capture.StateError,
-		ClientAddr: clientAddr,
-		StartedAt:  now,
-		EndedAt:    now,
-		Method:     "CONNECT",
-		URL:        target,
-		Scheme:     "https",
-		Host:       target,
-		Timings:    capture.NoTimings(),
-		Error:      msg,
+		Kind:           capture.KindTunnel,
+		State:          capture.StateError,
+		Device:         dev.device,
+		DeviceInferred: dev.inferred,
+		ClientAddr:     clientAddr,
+		StartedAt:      now,
+		EndedAt:        now,
+		Method:         "CONNECT",
+		URL:            target,
+		Scheme:         "https",
+		Host:           target,
+		Timings:        capture.NoTimings(),
+		Error:          msg,
 	})
 }
 
@@ -201,16 +204,19 @@ func (p *Proxy) tunnel(r *run, client *bufConn, target, clientAddr, reason strin
 	defer r.untrack(client.Conn)
 	defer client.Close()
 	start := time.Now()
+	dev := p.devices.identify(clientAddr, "", "")
 	id := p.store.Add(&capture.Entry{
-		Kind:       capture.KindTunnel,
-		ClientAddr: clientAddr,
-		StartedAt:  start,
-		Method:     "CONNECT",
-		URL:        target,
-		Scheme:     "tunnel",
-		Host:       target,
-		StatusText: reason,
-		Timings:    capture.NoTimings(),
+		Kind:           capture.KindTunnel,
+		Device:         dev.device,
+		DeviceInferred: dev.inferred,
+		ClientAddr:     clientAddr,
+		StartedAt:      start,
+		Method:         "CONNECT",
+		URL:            target,
+		Scheme:         "tunnel",
+		Host:           target,
+		StatusText:     reason,
+		Timings:        capture.NoTimings(),
 	})
 	d := net.Dialer{Timeout: 15 * time.Second}
 	up, err := d.Dial("tcp", target)
@@ -295,6 +301,5 @@ func (p *Proxy) serveMITM(_ *run, w http.ResponseWriter, req *http.Request) {
 		http.Error(w, "internal error", http.StatusInternalServerError)
 		return
 	}
-	p.noteClient(req.RemoteAddr, req.UserAgent())
 	p.forward(w, req, mc.scheme, mc.target, mc.scheme == "https")
 }

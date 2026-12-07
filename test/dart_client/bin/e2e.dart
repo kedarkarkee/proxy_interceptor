@@ -25,7 +25,7 @@ HttpClient createClient() {
 }
 
 Future<void> main() async {
-  final dio = Dio()
+  final dio = Dio(BaseOptions(headers: {'X-QA-Device': 'Pixel 7 | Android 15 | v2.3.1 (412)'}))
     ..httpClientAdapter = IOHttpClientAdapter(
       createHttpClient: createClient,
       validateCertificate: (_, _, _) => true,

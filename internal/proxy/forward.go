@@ -98,18 +98,21 @@ func (p *Proxy) forward(w http.ResponseWriter, req *http.Request, scheme, dialHo
 		host = dialHost
 	}
 	displayHost := stripDefaultPort(scheme, host)
+	dev := p.devices.identify(req.RemoteAddr, req.Header.Get(s.DeviceHeader), req.UserAgent())
 	e := &capture.Entry{
-		Kind:        capture.KindHTTP,
-		ClientAddr:  req.RemoteAddr,
-		StartedAt:   time.Now(),
-		Method:      req.Method,
-		Scheme:      scheme,
-		Host:        displayHost,
-		Path:        req.URL.RequestURI(),
-		Proto:       req.Proto,
-		Intercepted: intercepted,
-		ReqHeaders:  req.Header.Clone(),
-		Timings:     capture.NoTimings(),
+		Kind:           capture.KindHTTP,
+		Device:         dev.device,
+		DeviceInferred: dev.inferred,
+		ClientAddr:     req.RemoteAddr,
+		StartedAt:      time.Now(),
+		Method:         req.Method,
+		Scheme:         scheme,
+		Host:           displayHost,
+		Path:           req.URL.RequestURI(),
+		Proto:          req.Proto,
+		Intercepted:    intercepted,
+		ReqHeaders:     req.Header.Clone(),
+		Timings:        capture.NoTimings(),
 	}
 	if e.ReqHeaders == nil {
 		e.ReqHeaders = http.Header{}

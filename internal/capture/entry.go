@@ -71,9 +71,13 @@ type Entry struct {
 	Kind  Kind   `json:"kind"`
 	State State  `json:"state"`
 
-	ClientAddr string    `json:"clientAddr"`
-	StartedAt  time.Time `json:"startedAt"`
-	EndedAt    time.Time `json:"endedAt"`
+	ClientAddr string `json:"clientAddr"`
+	// Device is the X-QA-Device header value. When the request did not carry
+	// it, it is inferred from the client IP (DeviceInferred).
+	Device         string    `json:"device,omitempty"`
+	DeviceInferred bool      `json:"deviceInferred,omitempty"`
+	StartedAt      time.Time `json:"startedAt"`
+	EndedAt        time.Time `json:"endedAt"`
 
 	Method      string      `json:"method"`
 	URL         string      `json:"url"`
@@ -139,6 +143,7 @@ type Summary struct {
 	StartedAt    time.Time `json:"startedAt"`
 	Duration     float64   `json:"duration"` // ms, -1 while pending
 	ClientAddr   string    `json:"clientAddr"`
+	Device       string    `json:"device,omitempty"`
 	Error        string    `json:"error,omitempty"`
 	Intercepted  bool      `json:"intercepted"`
 }
@@ -149,7 +154,7 @@ func (e *Entry) Summarize() Summary {
 		ID: e.ID, Seq: e.Seq, Kind: e.Kind, State: e.State,
 		Method: e.Method, URL: e.URL, Scheme: e.Scheme, Host: e.Host, Path: e.Path,
 		Status: e.Status, ReqSize: e.ReqBody.Size, RespSize: e.RespBody.Size,
-		StartedAt: e.StartedAt, Duration: -1, ClientAddr: e.ClientAddr,
+		StartedAt: e.StartedAt, Duration: -1, ClientAddr: e.ClientAddr, Device: e.Device,
 		Error: e.Error, Intercepted: e.Intercepted,
 	}
 	if !e.EndedAt.IsZero() {

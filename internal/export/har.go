@@ -42,6 +42,7 @@ type (
 		ResourceType    string         `json:"_resourceType,omitempty"`
 		Error           string         `json:"_error,omitempty"`
 		ClientAddress   string         `json:"_clientAddress,omitempty"`
+		Device          string         `json:"_device,omitempty"`
 		WebSocket       []HARWSMessage `json:"_webSocketMessages,omitempty"`
 	}
 	HARNameValue struct {
@@ -128,6 +129,7 @@ func harEntry(e *capture.Entry) HAREntry {
 		ResourceType:    e.Summarize().ResourceType,
 		Error:           e.Error,
 		ClientAddress:   e.ClientAddr,
+		Device:          e.Device,
 		ServerIPAddress: hostOf(e.RemoteAddr),
 	}
 	reqMime := capture.MimeType(e.ReqHeaders)

@@ -46,6 +46,9 @@ type Settings struct {
 	// AutoPassthrough tunnels hosts whose TLS handshake with the client
 	// failed once (usually certificate pinning), so the app keeps working.
 	AutoPassthrough bool `json:"autoPassthrough"`
+	// DeviceHeader names the request header that identifies the test device
+	// (sent by the app's dev flavor). Forwarded upstream unchanged.
+	DeviceHeader string `json:"deviceHeader"`
 }
 
 // DefaultSettings returns sensible defaults.
@@ -54,6 +57,7 @@ func DefaultSettings() Settings {
 		MaxBodyBytes:    10 << 20,
 		InterceptTLS:    true,
 		AutoPassthrough: true,
+		DeviceHeader:    DefaultDeviceHeader,
 	}
 }
 
@@ -61,6 +65,9 @@ func DefaultSettings() Settings {
 func (s *Settings) Validate() error {
 	if s.MaxBodyBytes <= 0 {
 		s.MaxBodyBytes = DefaultSettings().MaxBodyBytes
+	}
+	if s.DeviceHeader = strings.TrimSpace(s.DeviceHeader); s.DeviceHeader == "" {
+		s.DeviceHeader = DefaultDeviceHeader
 	}
 	clean := func(in []string) []string {
 		out := []string{}
@@ -102,15 +109,6 @@ func parseClientFilter(list []string) ([]netip.Prefix, error) {
 	return out, nil
 }
 
-// ClientInfo describes a device that has used the proxy.
-type ClientInfo struct {
-	IP        string    `json:"ip"`
-	FirstSeen time.Time `json:"firstSeen"`
-	LastSeen  time.Time `json:"lastSeen"`
-	Requests  int64     `json:"requests"`
-	UserAgent string    `json:"userAgent"`
-}
-
 // Proxy is the intercepting proxy. Create with New, then Start/Stop as often
 // as needed.
 type Proxy struct {
@@ -126,8 +124,7 @@ type Proxy struct {
 
 	autoPass sync.Map // hostname -> struct{}
 
-	clientsMu sync.Mutex
-	clients   map[string]*ClientInfo
+	devices deviceTracker
 
 	// LocalHandler serves requests addressed to the proxy itself (e.g. a
 	// browser opening http://<proxy-ip>:<port>/). Optional.
@@ -155,7 +152,8 @@ func New(store *capture.Store, authority *ca.CA, s Settings, log *slog.Logger) (
 	if log == nil {
 		log = slog.New(slog.NewTextHandler(io.Discard, nil))
 	}
-	p := &Proxy{store: store, ca: authority, log: log, clients: map[string]*ClientInfo{}}
+	p := &Proxy{store: store, ca: authority, log: log}
+	p.devices.init()
 	if err := p.SetSettings(s); err != nil {
 		return nil, err
 	}
@@ -281,42 +279,6 @@ func (p *Proxy) Addr() net.Addr {
 	return p.run.ln.Addr()
 }
 
-// Clients returns the devices that have used the proxy, most recent first.
-func (p *Proxy) Clients() []ClientInfo {
-	p.clientsMu.Lock()
-	defer p.clientsMu.Unlock()
-	out := make([]ClientInfo, 0, len(p.clients))
-	for _, c := range p.clients {
-		out = append(out, *c)
-	}
-	sort.Slice(out, func(i, j int) bool { return out[i].LastSeen.After(out[j].LastSeen) })
-	return out
-}
-
-// ClearClients forgets the client list.
-func (p *Proxy) ClearClients() {
-	p.clientsMu.Lock()
-	p.clients = map[string]*ClientInfo{}
-	p.clientsMu.Unlock()
-}
-
-func (p *Proxy) noteClient(remoteAddr, ua string) {
-	ip := hostOnly(remoteAddr)
-	now := time.Now()
-	p.clientsMu.Lock()
-	defer p.clientsMu.Unlock()
-	c, ok := p.clients[ip]
-	if !ok {
-		c = &ClientInfo{IP: ip, FirstSeen: now}
-		p.clients[ip] = c
-	}
-	c.LastSeen = now
-	c.Requests++
-	if ua != "" {
-		c.UserAgent = ua
-	}
-}
-
 func (p *Proxy) clientAllowed(remoteAddr string) bool {
 	s := p.settings.Load()
 	if len(s.allowed) == 0 {
@@ -363,7 +325,6 @@ func (p *Proxy) serveProxy(r *run, w http.ResponseWriter, req *http.Request) {
 			http.Error(w, "Proxy Interceptor: refusing to CONNECT to itself", http.StatusBadRequest)
 			return
 		}
-		p.noteClient(req.RemoteAddr, req.UserAgent())
 		p.handleConnect(r, w, req)
 		return
 	}
@@ -371,7 +332,6 @@ func (p *Proxy) serveProxy(r *run, w http.ResponseWriter, req *http.Request) {
 		p.serveLocal(w, req)
 		return
 	}
-	p.noteClient(req.RemoteAddr, req.UserAgent())
 	p.forward(w, req, req.URL.Scheme, req.URL.Host, false)
 }
 

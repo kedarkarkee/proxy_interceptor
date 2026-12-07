@@ -115,6 +115,7 @@ func (s *Server) routes() {
 		s.Proxy.ResetAutoPassthrough()
 		writeJSON(w, map[string]bool{"ok": true})
 	})
+	m.HandleFunc("PUT /api/clients/label", s.handleLabel)
 	m.HandleFunc("POST /api/clients/clear", func(w http.ResponseWriter, r *http.Request) {
 		s.Proxy.ClearClients()
 		writeJSON(w, map[string]bool{"ok": true})
@@ -194,20 +195,75 @@ func (s *Server) saveLocked() {
 }
 
 type statusResponse struct {
-	Version         string             `json:"version"`
-	Running         bool               `json:"running"`
-	Port            int                `json:"port"`
-	Error           string             `json:"error,omitempty"`
-	Addresses       []netinfo.Address  `json:"addresses"`
-	Clients         []proxy.ClientInfo `json:"clients"`
-	Settings        proxy.Settings     `json:"settings"`
-	AutoPassthrough []string           `json:"autoPassthrough"`
-	CA              caInfo             `json:"ca"`
-	Desktop         bool               `json:"desktop"`
-	UIURL           string             `json:"uiUrl"`
-	Entries         int                `json:"entries"`
-	Paused          bool               `json:"paused"`
-	ConfigDir       string             `json:"configDir"`
+	Version         string            `json:"version"`
+	Running         bool              `json:"running"`
+	Port            int               `json:"port"`
+	Error           string            `json:"error,omitempty"`
+	Addresses       []netinfo.Address `json:"addresses"`
+	Clients         []clientView      `json:"clients"`
+	Settings        proxy.Settings    `json:"settings"`
+	AutoPassthrough []string          `json:"autoPassthrough"`
+	CA              caInfo            `json:"ca"`
+	Desktop         bool              `json:"desktop"`
+	UIURL           string            `json:"uiUrl"`
+	Entries         int               `json:"entries"`
+	Paused          bool              `json:"paused"`
+	ConfigDir       string            `json:"configDir"`
+}
+
+// clientView is a device plus its display name.
+type clientView struct {
+	proxy.ClientInfo
+	Label string `json:"label,omitempty"`
+	Name  string `json:"name"` // label, else device header, else IP
+}
+
+func (s *Server) clientViews() []clientView {
+	s.mu.Lock()
+	labels := s.cfg.DeviceLabels
+	s.mu.Unlock()
+	cs := s.Proxy.Clients()
+	out := make([]clientView, 0, len(cs))
+	for _, c := range cs {
+		v := clientView{ClientInfo: c, Label: labels[c.ID]}
+		switch {
+		case v.Label != "":
+			v.Name = v.Label
+		case c.Device != "":
+			v.Name = c.Device
+		default:
+			v.Name = c.IP
+		}
+		out = append(out, v)
+	}
+	return out
+}
+
+func (s *Server) handleLabel(w http.ResponseWriter, r *http.Request) {
+	var req struct {
+		ID    string `json:"id"`
+		Label string `json:"label"`
+	}
+	if err := readJSON(r, &req); err != nil || strings.TrimSpace(req.ID) == "" {
+		httpError(w, http.StatusBadRequest, errors.New("id required"))
+		return
+	}
+	label := strings.TrimSpace(req.Label)
+	if len(label) > 100 {
+		label = label[:100]
+	}
+	s.mu.Lock()
+	if s.cfg.DeviceLabels == nil {
+		s.cfg.DeviceLabels = map[string]string{}
+	}
+	if label == "" {
+		delete(s.cfg.DeviceLabels, req.ID)
+	} else {
+		s.cfg.DeviceLabels[req.ID] = label
+	}
+	s.saveLocked()
+	s.mu.Unlock()
+	writeJSON(w, map[string]string{"id": req.ID, "label": label})
 }
 
 type caInfo struct {
@@ -231,7 +287,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Port:            port,
 		Error:           startErr,
 		Addresses:       netinfo.Addresses(),
-		Clients:         s.Proxy.Clients(),
+		Clients:         s.clientViews(),
 		Settings:        s.Proxy.Settings(),
 		AutoPassthrough: nonNil(s.Proxy.AutoPassthroughHosts()),
 		CA:              caInfo{Subject: cert.Subject.CommonName, Fingerprint: s.CA.Fingerprint(), NotAfter: cert.NotAfter},

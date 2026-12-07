@@ -103,8 +103,11 @@ function viaProxy(method, url, body, headers = {}) {
 
 console.log('Sending traffic through proxy', `${PROXY_HOST}:${PROXY_PORT}`);
 await fetch(UI_URL + 'api/clear', { method: 'POST' });
-await viaProxy('GET', UP + '/api/users?page=2', null, { 'User-Agent': 'Dart/3.5 (dart:io)', Cookie: 'theme=dark' });
-await viaProxy('POST', UP + '/api/login', JSON.stringify({ user: 'qa', password: 'secret' }), { 'Content-Type': 'application/json' });
+await fetch(UI_URL + 'api/clients/clear', { method: 'POST' });
+const PIXEL = 'Pixel 7 - Android 15 - v2.3.1';
+const IPHONE = 'iPhone 15 - iOS 18 - v2.3.1';
+await viaProxy('GET', UP + '/api/users?page=2', null, { 'User-Agent': 'Dart/3.5 (dart:io)', Cookie: 'theme=dark', 'X-QA-Device': PIXEL });
+await viaProxy('POST', UP + '/api/login', JSON.stringify({ user: 'qa', password: 'secret' }), { 'Content-Type': 'application/json', 'X-QA-Device': IPHONE });
 await viaProxy('GET', UP + '/gz', null, { 'Accept-Encoding': 'gzip' });
 await viaProxy('GET', UP + '/logo.png');
 await viaProxy('GET', UP + '/page.html');
@@ -137,8 +140,8 @@ try {
   check(await page.$eval('#statusPill', el => el.classList.contains('on')), 'status pill says running');
   check(await page.$eval('#qrImg', el => el.complete && el.naturalWidth > 0), 'QR code rendered');
   check((await page.$eval('#dartSnippet', el => el.textContent)).includes(`'PROXY `), 'Dart snippet contains PROXY string');
-  await page.waitForFunction(() => document.querySelectorAll('#clientsList .client').length > 0, { timeout: 4000 });
-  check(true, 'connected device listed');
+  await page.waitForFunction(() => document.querySelectorAll('#clientsList .client').length === 2, { timeout: 4000 });
+  check(true, 'both devices listed on setup screen');
   await page.screenshot({ path: path.join(SHOTS, '1-setup.png') });
 
   console.log('Network view');
@@ -254,6 +257,39 @@ try {
   await page.keyboard.press('Escape');
   await page.waitForSelector('#detailPane[hidden]');
   check(true, 'Escape closes the detail pane');
+
+  console.log('Devices');
+  // Requests 3..7 had no header: attributed to the last device seen from this IP (iPhone).
+  await page.waitForFunction(() => document.querySelectorAll('#deviceChips .dev-chip').length === 2, { timeout: 4000 });
+  check(true, 'two device chips shown');
+  await page.waitForFunction(() => document.querySelector('#tbody .row').children.length === 9, { timeout: 2000 }); // redraw after closing detail
+  const devCol = await page.$$eval('#tbody .row', rows => rows.map(r => r.textContent));
+  check(devCol[0].includes('Pixel 7') && devCol[1].includes('iPhone 15') && devCol[6].includes('iPhone 15'),
+    'Device column shows header names (and inferred device for header-less requests)');
+  await clickAt(n => [...document.querySelectorAll('#deviceChips .dev-chip')].find(c => c.textContent.includes(n)), 'Pixel 7');
+  await page.waitForFunction(() => document.querySelectorAll('#tbody .row').length === 1, { timeout: 2000 });
+  check(true, 'device chip filters to one device');
+  await page.click('#deviceChips .chip:not(.dev-chip)');
+  await page.waitForFunction(n => document.querySelectorAll('#tbody .row').length === n, { timeout: 2000 }, SENT);
+  await page.type('#filterInput', 'device:iphone');
+  await page.waitForFunction(n => document.querySelectorAll('#tbody .row').length === n - 1, { timeout: 2000 }, SENT);
+  check(true, 'device: filter token works');
+  await page.$eval('#filterInput', el => { el.value = ''; el.dispatchEvent(new Event('input')); });
+  await page.screenshot({ path: path.join(SHOTS, '6-devices.png') });
+
+  console.log('Rename device');
+  await page.click('.tab[data-view=setup]');
+  await clickAt(n => [...document.querySelectorAll('#clientsList .dev-name')].find(c => c.textContent.includes(n)), 'Pixel 7');
+  await page.waitForSelector('#clientsList input.dev-rename');
+  await page.type('#clientsList input.dev-rename', "Ram's Pixel");
+  await page.keyboard.press('Enter');
+  await page.waitForFunction(() => [...document.querySelectorAll('#clientsList .dev-name')].some(e => e.textContent === "Ram's Pixel"), { timeout: 4000 });
+  check(true, 'device renamed on setup screen');
+  await page.screenshot({ path: path.join(SHOTS, '7-setup-devices.png') });
+  await page.click('.tab[data-view=network]');
+  await page.waitForFunction(() => document.querySelector('#tbody .row').textContent.includes("Ram's Pixel"), { timeout: 3000 });
+  check(true, 'label shown in Device column');
+  await fetch(UI_URL + 'api/clients/label', { method: 'PUT', headers: { 'Content-Type': 'application/json' }, body: JSON.stringify({ id: PIXEL, label: '' }) });
 
   console.log('Settings + clear');
   await page.click('#settingsBtn');

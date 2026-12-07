@@ -275,3 +275,51 @@ func TestLocalHandler(t *testing.T) {
 }
 
 func itoa(n uint64) string { return strconv.FormatUint(n, 10) }
+
+func TestDeviceLabels(t *testing.T) {
+	f := newFixture(t)
+	if err := f.srv.StartProxy(0); err != nil {
+		t.Fatal(err)
+	}
+	up := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {}))
+	defer up.Close()
+	req, _ := http.NewRequest("GET", up.URL, nil)
+	req.Header.Set("X-QA-Device", "Pixel 7")
+	resp, err := f.proxyClient().Do(req)
+	if err != nil {
+		t.Fatal(err)
+	}
+	resp.Body.Close()
+
+	status := func() statusResponse {
+		_, b := f.do("GET", "/api/status", nil)
+		var st statusResponse
+		json.Unmarshal(b, &st)
+		return st
+	}
+	st := status()
+	if len(st.Clients) != 1 || st.Clients[0].ID != "Pixel 7" || st.Clients[0].Name != "Pixel 7" {
+		t.Fatalf("clients: %+v", st.Clients)
+	}
+	if resp, b := f.do("PUT", "/api/clients/label", map[string]string{"id": "Pixel 7", "label": " Ram's Pixel "}); resp.StatusCode != 200 {
+		t.Fatalf("label: %s", b)
+	}
+	if c := status().Clients[0]; c.Name != "Ram's Pixel" || c.Label != "Ram's Pixel" || c.Device != "Pixel 7" {
+		t.Fatalf("label not applied: %+v", c)
+	}
+	cfg, _ := config.Load(f.dir)
+	if cfg.DeviceLabels["Pixel 7"] != "Ram's Pixel" {
+		t.Fatalf("label not persisted: %+v", cfg.DeviceLabels)
+	}
+	f.do("PUT", "/api/clients/label", map[string]string{"id": "Pixel 7", "label": ""})
+	if c := status().Clients[0]; c.Name != "Pixel 7" {
+		t.Fatalf("label not removed: %+v", c)
+	}
+	if resp, _ := f.do("PUT", "/api/clients/label", map[string]string{"label": "x"}); resp.StatusCode != 400 {
+		t.Fatal("missing id accepted")
+	}
+	_, har := f.do("GET", "/api/export/har", nil)
+	if !strings.Contains(string(har), `"_device": "Pixel 7"`) {
+		t.Fatal("HAR missing _device")
+	}
+}

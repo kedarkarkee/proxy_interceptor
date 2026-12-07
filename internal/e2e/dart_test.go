@@ -170,6 +170,20 @@ func TestDartDioClient(t *testing.T) {
 	check("PUT /plain", func(e *capture.Entry) bool {
 		return !e.Intercepted && e.Scheme == "http" && string(e.ReqBody.Data) == "hello plain"
 	}, "plain HTTP PUT")
+	const device = "Pixel 7 | Android 15 | v2.3.1 (412)"
+	for key, e := range byPath {
+		if key == "GET /ws" {
+			// dart:io WebSocket does not go through Dio, so no header: inferred by IP.
+			if e.Device != device || !e.DeviceInferred {
+				t.Errorf("websocket device = %q inferred=%v", e.Device, e.DeviceInferred)
+			}
+		} else if e.Device != device || e.DeviceInferred {
+			t.Errorf("%s device = %q inferred=%v", key, e.Device, e.DeviceInferred)
+		}
+	}
+	if cs := p.Clients(); len(cs) != 1 || cs[0].ID != device {
+		t.Errorf("expected exactly one device, got %+v", cs)
+	}
 	check("GET /ws", func(e *capture.Entry) bool {
 		if e.Kind != capture.KindWebSocket || e.Status != 101 {
 			return false

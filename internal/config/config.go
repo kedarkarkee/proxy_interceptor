@@ -17,6 +17,9 @@ const DefaultPort = 8888
 type Config struct {
 	Port  int            `json:"port"`
 	Proxy proxy.Settings `json:"proxy"`
+	// DeviceLabels maps a device ID (X-QA-Device value, or "ip:<addr>") to a
+	// friendly name chosen by the QA.
+	DeviceLabels map[string]string `json:"deviceLabels,omitempty"`
 }
 
 // Default returns the first-run configuration.
