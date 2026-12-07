@@ -24,6 +24,8 @@ Read `docs/ARCHITECTURE.md` before structural changes.
   stripped so frames are readable. Hop-by-hop handling is left to `httputil.ReverseProxy`.
 - New behaviour needs a test: proxy features → `internal/proxy/*_test.go` (harness with httptest upstreams),
   API → `internal/api/api_test.go`, UI → a check in `test/ui/smoke.mjs`.
+- Every package under `internal/` has a README.md describing each file. When you add, rename or
+  substantially change a file, update that README (and `internal/README.md` for new packages) in the same commit.
 - Commit after each working milestone, ending with the Co-Authored-By line.
 
 ## Gotchas learned the hard way
