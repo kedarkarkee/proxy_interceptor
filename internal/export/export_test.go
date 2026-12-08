@@ -12,7 +12,7 @@ import (
 	"testing"
 	"time"
 
-	"proxyinterceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
 )
 
 func sampleEntry() *capture.Entry {

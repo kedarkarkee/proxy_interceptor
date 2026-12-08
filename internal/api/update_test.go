@@ -8,7 +8,7 @@ import (
 	"testing"
 	"time"
 
-	"proxyinterceptor/internal/update"
+	"github.com/kedarkarkee/proxy_interceptor/internal/update"
 )
 
 type fakeUpdater struct {

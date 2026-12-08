@@ -1,4 +1,4 @@
-module proxyinterceptor
+module github.com/kedarkarkee/proxy_interceptor
 
 go 1.27.3
 

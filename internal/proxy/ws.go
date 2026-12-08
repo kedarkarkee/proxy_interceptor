@@ -7,7 +7,7 @@ import (
 	"sync/atomic"
 	"time"
 
-	"proxyinterceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
 )
 
 const (

@@ -16,6 +16,21 @@
 4. The window needs Microsoft Edge WebView2, which is preinstalled on Windows 10/11. If the window is blank,
    install the "Evergreen" WebView2 runtime from Microsoft.
 
+### With Go (any OS)
+If you have Go 1.27 or newer (an older Go downloads the right version by itself), you don't need the
+dmg/zip and get no security prompts, because you build it on your own machine:
+```sh
+go install github.com/kedarkarkee/proxy_interceptor@latest
+proxy_interceptor --headless
+```
+The binary goes to `~/go/bin` (Windows: `%USERPROFILE%\go\bin`). Add that folder to your `PATH`, or run it by
+its full path. `--headless` opens the UI in your browser (at `http://127.0.0.1:8899`) instead of a window;
+everything else is the same. Allow incoming connections when the firewall asks. Stop it with Ctrl+C.
+- **Update:** run the same `go install …@latest` again. The in-app updater is off for this install.
+  If a release published minutes ago isn't picked up yet, use the exact version, e.g. `…@v1.0.2`.
+- Settings and the CA certificate are shared with the desktop app, so you can switch between them.
+- Linux works too.
+
 ### Keep it where it can update itself
 The app updates itself (see [Updates](#updates)). For that it must be able to replace its own files:
 - **macOS:** run it from **Applications** (or any folder in your home), not straight from the dmg or from Downloads.

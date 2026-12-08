@@ -26,13 +26,17 @@ import (
 )
 
 // Repo is the public GitHub "owner/name" that hosts releases. Set at build
-// time: -ldflags "-X proxyinterceptor/internal/update.Repo=owner/name".
+// time: -ldflags "-X github.com/kedarkarkee/proxy_interceptor/internal/update.Repo=owner/name".
 // Empty disables update checks.
 var Repo = ""
 
 // EnvBaseURL overrides where latest.json is fetched from (a URL prefix; the
 // manifest is <prefix>/latest.json). Used by tests.
 const EnvBaseURL = "PROXY_INTERCEPTOR_UPDATE_URL"
+
+// NoRepoReason is shown when the build has no release repository (Repo unset),
+// e.g. builds made with `go install`, which main.go explains instead.
+var NoRepoReason = "no release repository configured in this build"
 
 // CheckInterval is how often the background loop re-checks.
 const CheckInterval = 6 * time.Hour
@@ -98,7 +102,7 @@ func newUpdater(current string, justUpdated bool, base string, pub ed25519.Publi
 	case !IsRelease(current):
 		u.st.DisabledReason = "development build: updates are only checked in release builds"
 	case u.baseURL == "":
-		u.st.DisabledReason = "no release repository configured in this build"
+		u.st.DisabledReason = NoRepoReason
 	case len(u.pub) != ed25519.PublicKeySize:
 		u.st.DisabledReason = "no release public key in this build"
 	default:

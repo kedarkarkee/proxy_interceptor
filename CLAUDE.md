@@ -14,6 +14,8 @@ Read `docs/ARCHITECTURE.md` before structural changes.
 - `gofmt -l .` must print nothing; `go vet ./...` and `go vet -tags desktop .` must be clean
 
 ## Conventions
+- Module path is `github.com/kedarkarkee/proxy_interceptor` so QA can `go install …@latest` (headless build).
+  Don't rename it, and keep `modulePath` in `main.go` in sync; `go.mod` must have no `replace` directives.
 - Frontend is `web/static/{index.html,style.css,app.js}`: no framework, no build step, embedded via `go:embed`.
   Keep it that way, so building only ever needs Go plus Wails. DOM is built with the `h()` helper.
 - All UI↔backend traffic is HTTP under `/api` (internal/api). Never add WebSocket/SSE: the Wails asset server

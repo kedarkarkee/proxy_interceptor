@@ -6,7 +6,7 @@ import (
 	"net/http"
 	"time"
 
-	"proxyinterceptor/internal/update"
+	"github.com/kedarkarkee/proxy_interceptor/internal/update"
 )
 
 // Updater is the part of *update.Updater the API needs (faked in tests).

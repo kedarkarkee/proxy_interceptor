@@ -25,7 +25,7 @@ import (
 	"strings"
 	"time"
 
-	"proxyinterceptor/internal/update"
+	"github.com/kedarkarkee/proxy_interceptor/internal/update"
 )
 
 func main() {

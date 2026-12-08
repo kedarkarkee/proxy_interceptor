@@ -12,8 +12,8 @@ import (
 	"time"
 	"unicode/utf8"
 
-	"proxyinterceptor/internal/capture"
-	"proxyinterceptor/internal/decode"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/decode"
 )
 
 // HAR 1.2 types (only the fields we populate).

@@ -24,8 +24,8 @@ import (
 	"sync/atomic"
 	"time"
 
-	"proxyinterceptor/internal/ca"
-	"proxyinterceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/ca"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
 )
 
 // Settings are the runtime-tunable proxy options.

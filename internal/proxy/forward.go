@@ -14,7 +14,7 @@ import (
 	"sync"
 	"time"
 
-	"proxyinterceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
 )
 
 func newTransport(insecure bool) *http.Transport {

@@ -15,14 +15,14 @@ import (
 	"syscall"
 	"time"
 
-	"proxyinterceptor/internal/api"
-	"proxyinterceptor/internal/ca"
-	"proxyinterceptor/internal/capture"
-	"proxyinterceptor/internal/config"
-	"proxyinterceptor/internal/netinfo"
-	"proxyinterceptor/internal/proxy"
-	"proxyinterceptor/internal/update"
-	"proxyinterceptor/web"
+	"github.com/kedarkarkee/proxy_interceptor/internal/api"
+	"github.com/kedarkarkee/proxy_interceptor/internal/ca"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/config"
+	"github.com/kedarkarkee/proxy_interceptor/internal/netinfo"
+	"github.com/kedarkarkee/proxy_interceptor/internal/proxy"
+	"github.com/kedarkarkee/proxy_interceptor/internal/update"
+	"github.com/kedarkarkee/proxy_interceptor/web"
 )
 
 type appOptions struct {

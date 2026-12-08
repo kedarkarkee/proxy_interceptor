@@ -20,9 +20,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"proxyinterceptor/internal/ca"
-	"proxyinterceptor/internal/capture"
-	"proxyinterceptor/internal/proxy"
+	"github.com/kedarkarkee/proxy_interceptor/internal/ca"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/proxy"
 )
 
 func upstreamMux() http.Handler {

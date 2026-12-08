@@ -22,14 +22,14 @@ import (
 
 	qrcode "github.com/skip2/go-qrcode"
 
-	"proxyinterceptor/internal/ca"
-	"proxyinterceptor/internal/capture"
-	"proxyinterceptor/internal/config"
-	"proxyinterceptor/internal/decode"
-	"proxyinterceptor/internal/export"
-	"proxyinterceptor/internal/netinfo"
-	"proxyinterceptor/internal/proxy"
-	"proxyinterceptor/internal/update"
+	"github.com/kedarkarkee/proxy_interceptor/internal/ca"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/config"
+	"github.com/kedarkarkee/proxy_interceptor/internal/decode"
+	"github.com/kedarkarkee/proxy_interceptor/internal/export"
+	"github.com/kedarkarkee/proxy_interceptor/internal/netinfo"
+	"github.com/kedarkarkee/proxy_interceptor/internal/proxy"
+	"github.com/kedarkarkee/proxy_interceptor/internal/update"
 )
 
 // Desktop exposes native features when running inside the desktop window.

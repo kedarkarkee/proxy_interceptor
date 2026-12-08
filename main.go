@@ -9,10 +9,43 @@ import (
 	"flag"
 	"fmt"
 	"os"
+	"runtime/debug"
+	"strings"
+
+	"github.com/kedarkarkee/proxy_interceptor/internal/update"
 )
 
 // version is set at build time with -ldflags "-X main.version=...".
+// `go install …@vX.Y.Z` builds have no ldflags; they get it from the build info.
 var version = "dev"
+
+// modulePath is what `go install` users type; keep in sync with go.mod.
+const modulePath = "github.com/kedarkarkee/proxy_interceptor"
+
+// resolveVersion fills in the version for `go install`/`go run …@version` builds.
+// Those can't swap themselves, so the in-app updater explains how to update instead.
+func resolveVersion() {
+	if version != "dev" {
+		return
+	}
+	bi, ok := debug.ReadBuildInfo()
+	if !ok {
+		return
+	}
+	if v, ok := versionFromModule(bi.Main.Version); ok {
+		version = v
+		update.NoRepoReason = "installed with Go: update with `go install " + modulePath + "@latest`"
+	}
+}
+
+// versionFromModule turns a module version ("v1.2.3", or a pseudo-version for
+// local builds) into the displayed version. "(devel)" and "" mean unknown.
+func versionFromModule(v string) (string, bool) {
+	if v == "" || v == "(devel)" {
+		return "", false
+	}
+	return strings.TrimPrefix(v, "v"), true
+}
 
 func main() {
 	opts := appOptions{}
@@ -26,6 +59,7 @@ func main() {
 	flag.BoolVar(&opts.afterUpdate, "after-update", false, "internal: set by the updater when relaunching the new version")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
+	resolveVersion()
 
 	if *showVersion {
 		fmt.Println("proxy-interceptor", version)

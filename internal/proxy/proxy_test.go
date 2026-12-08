@@ -17,9 +17,9 @@ import (
 
 	"github.com/gorilla/websocket"
 
-	"proxyinterceptor/internal/ca"
-	"proxyinterceptor/internal/capture"
-	"proxyinterceptor/internal/decode"
+	"github.com/kedarkarkee/proxy_interceptor/internal/ca"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/decode"
 )
 
 type harness struct {

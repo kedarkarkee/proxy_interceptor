@@ -4,7 +4,7 @@ import (
 	"html/template"
 	"net/http"
 
-	"proxyinterceptor/internal/ca"
+	"github.com/kedarkarkee/proxy_interceptor/internal/ca"
 )
 
 var localPage = template.Must(template.New("local").Parse(`<!doctype html>

@@ -17,6 +17,8 @@ payloads, JSON previews, responses, cookies, timings and WebSocket messages.
 
 1. Install: open the `.dmg` (macOS) or unzip and run `ProxyInterceptor.exe` (Windows).
    First launch on an unsigned build: see [docs/QA_GUIDE.md](docs/QA_GUIDE.md#install).
+   **Have Go 1.27+?** `go install github.com/kedarkarkee/proxy_interceptor@latest`, then run
+   `proxy_interceptor --headless` (UI in the browser, no security prompts; see [QA guide](docs/QA_GUIDE.md#with-go-any-os)).
 2. Allow incoming connections when the OS firewall asks.
 3. The **Setup** screen shows the address, e.g. `192.168.1.9 : 8888`. Enter it in the app's dev settings (or scan the QR code).
 4. Use the app; open the **Network** tab.

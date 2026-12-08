@@ -15,7 +15,7 @@ VERSION="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo 0
 if [ -z "${UPDATE_REPO:-}" ]; then
   UPDATE_REPO=$(git remote get-url origin 2>/dev/null | sed -nE 's#^(https://|git@)github\.com[:/]([^/]+/[^/]+)$#\2#p' | sed 's/\.git$//')
 fi
-LDFLAGS="-s -w -X main.version=${VERSION} -X proxyinterceptor/internal/update.Repo=${UPDATE_REPO}"
+LDFLAGS="-s -w -X main.version=${VERSION} -X github.com/kedarkarkee/proxy_interceptor/internal/update.Repo=${UPDATE_REPO}"
 TARGET="${1:-all}"
 DIST=dist
 mkdir -p "$DIST"

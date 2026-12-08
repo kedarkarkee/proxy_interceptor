@@ -7,7 +7,7 @@ import (
 	"os"
 	"path/filepath"
 
-	"proxyinterceptor/internal/proxy"
+	"github.com/kedarkarkee/proxy_interceptor/internal/proxy"
 )
 
 // DefaultPort is the proxy port used on first run.

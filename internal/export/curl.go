@@ -7,7 +7,7 @@ import (
 	"strings"
 	"unicode/utf8"
 
-	"proxyinterceptor/internal/capture"
+	"github.com/kedarkarkee/proxy_interceptor/internal/capture"
 )
 
 // curlSkip are headers curl computes itself or that only make sense hop-by-hop.

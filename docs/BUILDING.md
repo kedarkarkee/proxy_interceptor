@@ -33,7 +33,7 @@ make icon           # regenerate build/appicon.png from scripts/genicon
 
 `scripts/build.sh` runs `go test ./...` first and aborts on failure. The version comes from `VERSION=…`,
 else from `git describe`. The update source comes from `UPDATE_REPO=owner/name`, else from a GitHub `origin`
-remote. It is baked in with `-X proxyinterceptor/internal/update.Repo=…`. Builds without a repo, or with a
+remote. It is baked in with `-X github.com/kedarkarkee/proxy_interceptor/internal/update.Repo=…`. Builds without a repo, or with a
 version that isn't `x.y.z`, have self-update disabled.
 
 ## UI smoke test
@@ -90,9 +90,22 @@ should stay private. Details are in [`internal/update/README.md`](../internal/up
 Never delete or edit a published release's assets: running apps may be halfway through downloading them.
 To withdraw a bad release, publish a newer version. Updates only move forward, never back to an older version.
 
+### `go install` users
+Every `vX.Y.Z` tag is also installable with `go install github.com/kedarkarkee/proxy_interceptor@vX.Y.Z`
+(`@latest` = highest tag). This needs:
+- the module path in `go.mod` to stay `github.com/kedarkarkee/proxy_interceptor` (also `modulePath` in `main.go`);
+- no `replace` directives in `go.mod`;
+- the repo to stay public.
+
+These builds have no ldflags. `main.resolveVersion` reads the tag from the build info, and the updater shows
+"update with go install …" instead of checking (no `Repo`). They are always headless (no `desktop` tag, no
+CGO). Tags made before the module path moved (v1.0.0) aren't installable this way. Check a release with
+`go install github.com/kedarkarkee/proxy_interceptor@vX.Y.Z && proxy_interceptor --version`. The Go module
+proxy can take a few minutes to see a new tag for `@latest`.
+
 ### Testing an update locally (no GitHub)
 ```sh
-# build two versions, e.g. 0.9.0 and 0.9.1, with -ldflags "-X main.version=… -X proxyinterceptor/internal/update.Repo=x/y"
+# build two versions, e.g. 0.9.0 and 0.9.1, with -ldflags "-X main.version=… -X github.com/kedarkarkee/proxy_interceptor/internal/update.Repo=x/y"
 go run ./scripts/release manifest -version 0.9.1 -repo x/y -base-url http://127.0.0.1:28777 \
   -out /tmp/srv darwin=/tmp/srv/ProxyInterceptor-0.9.1-macos.zip
 (cd /tmp/srv && python3 -m http.server 28777 --bind 127.0.0.1 &)
