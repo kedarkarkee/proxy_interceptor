@@ -357,6 +357,7 @@ if (flavor.isDev) {
   $('#recordBtn').classList.toggle('paused', st.paused);
   $('#recordBtn').title = st.paused ? 'Recording paused — click to resume' : 'Recording — click to pause';
   $('#aboutLine').textContent = `Proxy Interceptor ${st.version} · data: ${st.configDir}`;
+  renderUpdate(st.update);
 }
 
 async function startProxy() {
@@ -1164,6 +1165,89 @@ function setFilter(text) {
   applyFilter();
 }
 
+// ---------------------------------------------------------------- updates
+// The backend checks GitHub Releases (internal/update). States: available →
+// downloading → installing → restarting; the app then relaunches itself.
+let updateNotesOpen = false;
+let shownUpdatedToast = false;
+function renderUpdate(u) {
+  const banner = $('#updateBanner');
+  const settingsText = $('#updateSettingsText');
+  if (!u) { banner.hidden = true; settingsText.textContent = ''; $('#checkUpdatesBtn').hidden = true; return; }
+
+  if (u.justUpdated && !shownUpdatedToast) {
+    shownUpdatedToast = true;
+    toast(`Updated to version ${u.current}`, 4000);
+  }
+  // Settings dialog line
+  $('#checkUpdatesBtn').hidden = !u.enabled;
+  $('#checkUpdatesBtn').disabled = u.checking;
+  if (!u.enabled) settingsText.textContent = 'Updates: ' + u.disabledReason;
+  else if (u.checking) settingsText.textContent = 'Checking for updates…';
+  else if (u.error) settingsText.textContent = 'Update check failed: ' + u.error;
+  else if (u.available) settingsText.textContent = `Version ${u.latest} is available.`;
+  else if (u.lastChecked) settingsText.textContent = `You're up to date (checked ${ago(u.lastChecked)}).`;
+  else settingsText.textContent = '';
+
+  const busy = u.state && u.state !== 'idle';
+  const dismissed = localStorage.getItem('updateDismissed') === u.latest;
+  const showErr = u.error && u.available; // install failure
+  if (!(u.available || busy) || (dismissed && !busy && !showErr)) { banner.hidden = true; $('#updateNotes').hidden = true; return; }
+
+  banner.hidden = false;
+  banner.classList.toggle('err', !!showErr && !busy);
+  const prog = $('#updateProgress');
+  prog.hidden = u.state !== 'downloading';
+  $('#updateInstallBtn').hidden = busy || !u.canInstall;
+  $('#updateDownloadBtn').hidden = busy || u.canInstall || !u.releaseUrl;
+  $('#updateLaterBtn').hidden = busy;
+  $('#updateNotesBtn').hidden = busy || !u.notes;
+  let text;
+  switch (u.state) {
+    case 'downloading': {
+      const pct = u.total > 0 ? Math.floor((u.downloaded / u.total) * 100) : 0;
+      $('#updateBar').style.width = pct + '%';
+      text = `Downloading version ${u.latest}… ${pct}% (${fmtSize(u.downloaded)} of ${fmtSize(u.total)})`;
+      break;
+    }
+    case 'installing': text = `Installing version ${u.latest}…`; break;
+    case 'restarting': text = `Version ${u.latest} installed. Restarting…`; break;
+    default:
+      text = `Proxy Interceptor ${u.latest} is available (you have ${u.current}).`;
+      if (showErr) text += ' Update failed: ' + u.error;
+      else if (!u.canInstall && u.installBlocker) text += ' ' + u.installBlocker + '.';
+  }
+  $('#updateText').textContent = text;
+  const notes = $('#updateNotes');
+  notes.textContent = u.notes || '';
+  notes.hidden = !updateNotesOpen || busy || !u.notes;
+}
+
+async function installUpdate() {
+  try {
+    await api('/api/update/install', { method: 'POST' });
+    refreshStatus();
+  } catch (e) { toast(e.message, 4000); }
+}
+
+async function checkUpdates() {
+  $('#checkUpdatesBtn').disabled = true;
+  $('#updateSettingsText').textContent = 'Checking for updates…';
+  try {
+    const u = await api('/api/update/check', { method: 'POST' });
+    if (u.available) localStorage.removeItem('updateDismissed');
+    renderUpdate(u);
+  } catch (e) { $('#updateSettingsText').textContent = e.message; }
+  refreshStatus();
+}
+
+function openReleasePage() {
+  const u = state.status && state.status.update;
+  if (!u || !u.releaseUrl) return;
+  if (state.status.desktop) api('/api/open', { method: 'POST', body: { url: u.releaseUrl } }).catch(e => toast(e.message));
+  else window.open(u.releaseUrl, '_blank', 'noopener');
+}
+
 // ---------------------------------------------------------------- settings
 function openSettings() {
   const st = state.status;
@@ -1316,6 +1400,16 @@ function init() {
       selectRelative(e.key === 'ArrowDown' ? 1 : -1);
     }
   });
+  $('#updateInstallBtn').addEventListener('click', installUpdate);
+  $('#updateDownloadBtn').addEventListener('click', openReleasePage);
+  $('#updateNotesBtn').addEventListener('click', () => { updateNotesOpen = !updateNotesOpen; renderUpdate(state.status && state.status.update); });
+  $('#updateLaterBtn').addEventListener('click', () => {
+    const u = state.status && state.status.update;
+    if (u) localStorage.setItem('updateDismissed', u.latest);
+    $('#updateBanner').hidden = true;
+    $('#updateNotes').hidden = true;
+  });
+  $('#checkUpdatesBtn').addEventListener('click', checkUpdates);
   initSplitter();
   renderHead();
   setView('setup');

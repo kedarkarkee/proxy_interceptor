@@ -1,4 +1,4 @@
-.PHONY: test e2e ui-smoke run run-desktop dist mac windows cli icon clean
+.PHONY: test e2e ui-smoke run run-desktop dist mac windows cli release release-dry icon clean
 
 test:            ## unit + integration tests
 	go test -race ./...
@@ -22,6 +22,12 @@ dist:            ## all release artifacts into dist/
 mac:     ; scripts/build.sh mac
 windows: ; scripts/build.sh windows
 cli:     ; scripts/build.sh cli
+
+release:         ## publish to GitHub Releases: make release VERSION=1.3.0 (see docs/BUILDING.md)
+	VERSION=$(VERSION) scripts/release.sh
+
+release-dry:     ## build + sign a release without uploading
+	VERSION=$(VERSION) DRY_RUN=1 scripts/release.sh
 
 icon:            ## regenerate build/appicon.png
 	go run ./scripts/genicon

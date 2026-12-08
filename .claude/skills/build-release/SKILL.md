@@ -1,6 +1,6 @@
 ---
 name: build-release
-description: Build Proxy Interceptor release artifacts for macOS (universal .app/.dmg) and Windows (amd64/arm64) from a Mac, verify them, and relaunch the app. Use when asked to build, package, release or ship.
+description: Build Proxy Interceptor release artifacts for macOS (universal .app/.dmg) and Windows (amd64/arm64) from a Mac, verify them, publish them to GitHub Releases (the self-update source), and relaunch the app. Use when asked to build, package, release, publish or ship.
 ---
 
 # Build a release
@@ -34,3 +34,19 @@ description: Build Proxy Interceptor release artifacts for macOS (universal .app
 5. **Report honestly:** Windows builds are cross-compiled and have not been run on Windows unless someone did
    so. Builds are unsigned (Gatekeeper/SmartScreen warnings; see `docs/BUILDING.md#signing-not-done-yet`).
 6. Commit build-config changes (`wails.json`, `build/`, `scripts/`), never `dist/` or `build/bin/`.
+
+# Publish to GitHub Releases (installed apps update from here)
+
+Publishing is outward-facing and can't really be undone, because running apps start downloading at once.
+**Ask the user before running it without `DRY_RUN`.**
+
+1. Prerequisites: `gh auth status` works; the signing key exists (`go run ./scripts/release pubkey` matches
+   `internal/update/pubkey.go`); the target repo is **public**; the tree is clean and pushed.
+2. `VERSION=1.3.0 DRY_RUN=1 scripts/release.sh`. Check the asset list and notes it prints, and look at
+   `dist/release/latest.json`.
+3. With the user's OK: `VERSION=1.3.0 [NOTES_FILE=…] [UPDATE_REPO=owner/name] scripts/release.sh`.
+4. Verify: `curl -sL https://github.com/<repo>/releases/latest/download/latest.json` shows the new version.
+   An older installed build offers the update under Settings → Check for updates.
+5. Never delete or replace assets of a published release. Fix a bad release with a newer version.
+6. If the user wants to test the updater without publishing, use the local flow in `docs/BUILDING.md`
+   ("Testing an update locally") with a temp copy of the app and ports 28888/28899.

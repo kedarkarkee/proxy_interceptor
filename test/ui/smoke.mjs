@@ -301,6 +301,49 @@ try {
   await page.waitForFunction(() => document.querySelectorAll('#tbody .row').length === 0, { timeout: 3000 });
   check(true, 'clear empties the table');
 
+  console.log('Update banner (mocked /api/status)');
+  {
+    // The test build has no release version, so updates are disabled; fake an available update.
+    let phase = 'available';
+    const up = await browser.newPage();
+    await up.setRequestInterception(true);
+    up.on('request', async req => {
+      const u = new URL(req.url());
+      if (u.pathname === '/api/update/install' && req.method() === 'POST') {
+        phase = 'downloading';
+        return req.respond({ status: 202, contentType: 'application/json', body: '{"state":"downloading"}' });
+      }
+      if (u.pathname !== '/api/status') return req.continue();
+      const st = await (await fetch(req.url())).json();
+      st.update = {
+        current: '1.0.0', enabled: true, latest: '1.1.0', available: true, notes: 'Faster tables\nBug fixes',
+        releaseUrl: 'https://github.com/example/releases/tag/v1.1.0', canInstall: true,
+        state: phase === 'downloading' ? 'downloading' : 'idle', downloaded: 5 << 20, total: 10 << 20,
+      };
+      req.respond({ status: 200, contentType: 'application/json', body: JSON.stringify(st) });
+    });
+    up.on('pageerror', e => errors.push('pageerror (update page): ' + e.message));
+    await up.goto(UI_URL, { waitUntil: 'domcontentloaded' });
+    await up.evaluate(() => localStorage.removeItem('updateDismissed'));
+    await up.waitForSelector('#updateBanner:not([hidden])', { timeout: 5000 });
+    check((await up.$eval('#updateText', el => el.textContent)).includes('1.1.0 is available'), 'banner announces the new version');
+    check(await up.$eval('#updateInstallBtn', el => !el.hidden), '"Update & restart" button shown');
+    await up.click('#updateNotesBtn');
+    await up.waitForSelector('#updateNotes:not([hidden])', { timeout: 2000 });
+    check((await up.$eval('#updateNotes', el => el.textContent)).includes('Bug fixes'), 'release notes expand');
+    await up.screenshot({ path: path.join(SHOTS, '8-update-banner.png') });
+    await up.click('#updateInstallBtn');
+    await up.waitForFunction(() => document.querySelector('#updateText').textContent.includes('Downloading'), { timeout: 5000 });
+    check(await up.$eval('#updateProgress', el => !el.hidden && el.querySelector('span').style.width === '50%'), 'download progress bar at 50%');
+    phase = 'available';
+    await up.waitForSelector('#updateLaterBtn:not([hidden])', { timeout: 5000 });
+    await up.click('#updateLaterBtn');
+    await up.waitForSelector('#updateBanner[hidden]', { timeout: 2000 });
+    check(await up.evaluate(() => localStorage.getItem('updateDismissed') === '1.1.0'), '"Later" hides the banner for this version');
+    await up.evaluate(() => localStorage.removeItem('updateDismissed'));
+    await up.close();
+  }
+
   check(errors.length === 0, 'no JS errors' + (errors.length ? ':\n    ' + errors.join('\n    ') : ''));
 } catch (e) {
   console.error('FATAL:', e.message);

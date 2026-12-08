@@ -16,6 +16,24 @@
 4. The window needs Microsoft Edge WebView2, which is preinstalled on Windows 10/11. If the window is blank,
    install the "Evergreen" WebView2 runtime from Microsoft.
 
+### Keep it where it can update itself
+The app updates itself (see [Updates](#updates)). For that it must be able to replace its own files:
+- **macOS:** run it from **Applications** (or any folder in your home), not straight from the dmg or from Downloads.
+- **Windows:** keep the unzipped folder somewhere you own, e.g. `Documents\ProxyInterceptor` or your desktop,
+  not `Program Files`.
+
+## Updates
+The app checks GitHub for a new version shortly after it starts and then every 6 hours. When one exists,
+a blue bar appears under the top bar:
+- **Update & restart** downloads the new version, checks its signature, replaces the app and reopens it.
+  This takes a few seconds. Captured requests are lost (they are only kept in memory), so export a HAR first
+  if you need them. No Gatekeeper or SmartScreen warning appears again.
+- **What's new** shows the release notes. **Later** hides the bar until the next version.
+- If the bar says the app can't update itself (wrong folder, see above), click **Download** and install the
+  new version by hand.
+
+**Settings → Check for updates** checks immediately.
+
 ## Connect a device
 
 The **Setup** screen shows the proxy address in large text, e.g. `192.168.1.9 : 8888`.
@@ -88,6 +106,7 @@ Space-separated terms must all match. Prefix with `-` to exclude.
 - **Max captured body size** — larger bodies are still forwarded in full but only the first N MB are shown.
 - **Never decrypt these hosts** — e.g. `*.apple.com`.
 - **Only allow these client IPs** — IPs or CIDRs, one per line.
+- **Check for updates** — at the bottom, next to the version.
 
 ## Troubleshooting
 
@@ -99,4 +118,6 @@ Space-separated terms must all match. Prefix with `-` to exclude.
 | Rows say **tunnel** with "TLS handshake failed" | That client doesn't trust the proxy certificate (certificate pinning or CA not installed). Future connections to that host are tunnelled so the app keeps working. |
 | "Port 8888 is already in use" | Another program (or a second copy) uses it. Choose another port. |
 | Body says "truncated" | Raise *Max captured body size* in Settings. |
+| "Can't update itself here" in the update bar | Move the app to Applications (macOS) or a folder in your user folder (Windows), reopen it, and click Update again. Or use **Download**. |
+| Update failed | Click **Update & restart** again. It retries the whole download, and your current version keeps working. |
 | Some requests have no device name | They came from an IP that has never sent the `X-QA-Device` header (e.g. a browser). |

@@ -49,6 +49,7 @@ See [docs/BUILDING.md](docs/BUILDING.md) and [docs/ARCHITECTURE.md](docs/ARCHITE
 | `--no-autostart` | off | Don't start the proxy at launch |
 | `--config-dir` | OS config dir | Where the CA and settings live |
 | `-v` | off | Debug logging to stderr |
+| `--after-update` | | Internal: added by the self-updater when it relaunches the app (retries busy ports, shows "Updated to …") |
 | `--version` | | Print version |
 
 Data directory: `~/Library/Application Support/ProxyInterceptor` (macOS),

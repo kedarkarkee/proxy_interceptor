@@ -23,6 +23,8 @@
 | `internal/decode` | Content-Encoding decoding for display (gzip, deflate, br, zstd; partial on truncation) |
 | `internal/netinfo` | LAN address detection, picks the "recommended" Wi-Fi/Ethernet IP |
 | `internal/config` | `config.json` (port, proxy settings, device labels) |
+| `internal/update` | Self-update from GitHub Releases (ed25519-signed `latest.json`, download, swap, relaunch) |
+| `scripts/release`, `scripts/release.sh` | Signing key generation, manifest signing, publishing with `gh` |
 | `web/static` | `index.html`, `style.css`, `app.js` — plain JS, no build step, embedded with `go:embed` |
 | `internal/e2e` (`//go:build e2e`) | Drives the Dart/Dio client in `test/dart_client` |
 | `test/ui` | puppeteer-core browser smoke test |
@@ -93,6 +95,7 @@ window and the browser. `Get`/`Snapshot` return copies, and body byte slices are
 | `GET /api/ca/cert.pem` · `/cert.crt` · `POST /api/ca/save` | CA |
 | `POST /api/clipboard` · `POST /api/open` | desktop-only helpers (501 headless) |
 | `GET /api/qr?text=&size=` | PNG QR code |
+| `GET /api/update` · `POST /api/update/check` · `POST /api/update/install` | self-update status, check now, install + relaunch (202) |
 
 ## Security model
 
@@ -106,6 +109,18 @@ window and the browser. `Get`/`Snapshot` return copies, and body byte slices are
   days (under Apple's 398-day limit). The CA is valid for 10 years and is regenerated if it is missing,
   corrupt or about to expire.
 - Upstream TLS is verified by default. `UpstreamInsecure` is an explicit opt-in for self-signed dev servers.
+
+## Self-update
+
+`update.Updater` checks `github.com/<Repo>/releases/latest/download/latest.json` (and `.sig`) 5 s after
+start, then every 6 h. The manifest must carry a valid ed25519 signature from the key in
+`internal/update/pubkey.go`, and the downloaded asset must match its SHA-256 and size. Status is embedded in
+`/api/status`, so the UI's existing poll drives the banner. On install, the new version is staged next to
+the app, the app is renamed to `.old` (rolled back on failure), and the new one is moved in. The new process
+starts with the same flags plus `--after-update` and retries the UI and proxy ports for up to 10 s while the
+old process exits. `.old` is deleted at the next start. macOS swaps the whole `.app` and relaunches via
+`open -n`. Windows renames the running `.exe` (allowed, unlike overwriting it) and starts the new one. A
+signature is never skipped. Dev builds (version not `x.y.z`) and builds without `Repo` don't check at all.
 
 ## Desktop specifics
 

@@ -5,12 +5,17 @@
 #   scripts/build.sh windows    # Windows .exe/.zip only
 #   scripts/build.sh cli        # headless CLI binaries only
 # Version: VERSION env var, else `git describe`, else 0.1.0-dev.
+# Self-update source: UPDATE_REPO=owner/name, else the GitHub `origin` remote.
+# Builds without a repo, or with a non-semver version, have updates disabled.
 set -euo pipefail
 cd "$(dirname "$0")/.."
 
 WAILS="${WAILS:-$(command -v wails || echo "$(go env GOPATH)/bin/wails")}"
 VERSION="${VERSION:-$(git describe --tags --always --dirty 2>/dev/null || echo 0.1.0-dev)}"
-LDFLAGS="-s -w -X main.version=${VERSION}"
+if [ -z "${UPDATE_REPO:-}" ]; then
+  UPDATE_REPO=$(git remote get-url origin 2>/dev/null | sed -nE 's#^(https://|git@)github\.com[:/]([^/]+/[^/]+)$#\2#p' | sed 's/\.git$//')
+fi
+LDFLAGS="-s -w -X main.version=${VERSION} -X proxyinterceptor/internal/update.Repo=${UPDATE_REPO}"
 TARGET="${1:-all}"
 DIST=dist
 mkdir -p "$DIST"
@@ -18,7 +23,7 @@ mkdir -p "$DIST"
 export MACOSX_DEPLOYMENT_TARGET=13.0
 export CGO_CFLAGS="-mmacosx-version-min=13.0" CGO_LDFLAGS="-mmacosx-version-min=13.0"
 
-echo "==> version ${VERSION}"
+echo "==> version ${VERSION}, updates from ${UPDATE_REPO:-<none: self-update disabled>}"
 go test ./... >/dev/null
 echo "==> tests passed"
 
@@ -43,7 +48,8 @@ build_windows() {
   for arch in amd64 arm64; do
     local exe="build/bin/ProxyInterceptor-${arch}.exe"
     local out="$DIST/ProxyInterceptor-${VERSION}-windows-${arch}"
-    rm -rf "$out" "$out.zip"; mkdir -p "$out"
+    rm -rf "$out" "$out.zip" "$out.exe"; mkdir -p "$out"
+    cp "$exe" "$out.exe" # bare exe: the self-update asset
     cp "$exe" "$out/ProxyInterceptor.exe"
     cp docs/QA_GUIDE.md "$out/README-QA.md" 2>/dev/null || true
     (cd "$DIST" && zip -qr "$(basename "$out").zip" "$(basename "$out")")

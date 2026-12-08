@@ -9,6 +9,8 @@ Read `docs/ARCHITECTURE.md` before structural changes.
 - `make e2e` — real Dart/Dio client (needs `dart`; run `dart pub get` in `test/dart_client` once)
 - UI smoke: start headless on 18888/18899, then `cd test/ui && node smoke.mjs` (see skill `run-and-verify`)
 - `scripts/build.sh mac|windows|cli|all` — artifacts in `dist/` (skill `build-release`)
+- `VERSION=x.y.z [DRY_RUN=1] scripts/release.sh` — sign and publish to GitHub Releases (the self-update source).
+  Publishing is outward-facing: always get the user's explicit go-ahead first.
 - `gofmt -l .` must print nothing; `go vet ./...` and `go vet -tags desktop .` must be clean
 
 ## Conventions
@@ -42,6 +44,11 @@ Read `docs/ARCHITECTURE.md` before structural changes.
   run the binary with `-v` and look for `ui request … host=wails` lines.
 - Go 1.27 → macOS 13 minimum; keep `build/darwin/Info.plist` and the CGO flags in `build.sh` in sync.
 - `wails build` without `-skipbindings` generates `web/wailsjs/` (git-ignored, unused).
+- Self-update trusts only manifests signed by `~/.proxy-interceptor/release-ed25519.key` (public half in
+  `internal/update/pubkey.go`). Never regenerate the key or edit `pubkey.go` without the user's agreement: installed
+  apps would reject every later release. Never print, copy or commit the private key.
+- Test updates locally with `PROXY_INTERCEPTOR_UPDATE_URL` and `scripts/release manifest -base-url`, using an app
+  copied into a temp dir (see docs/BUILDING.md). Never run an update against the user's installed app.
 - The user's real config lives in `~/Library/Application Support/ProxyInterceptor`. Use `--config-dir $(mktemp -d)`
   and non-default ports (18888/18899, 28888/28899) for experiments, and clean up test data you add to a
   running instance (`POST /api/clear`, `POST /api/clients/clear`).

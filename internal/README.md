@@ -6,13 +6,13 @@ frontend (`web/`). Go's `internal/` rule means these packages can only be import
 How the packages depend on each other (arrows mean "imports"):
 
 ```
-            main / app.go
-           /   |    |    \
-        api  proxy  config  netinfo
-       / | \   |  \    |
- export  |  decode ca  proxy
-     \   |   /     |
-      capture ◀────┘
+              main / app.go
+           /   |    |    \     \
+        api  proxy  config  netinfo  update
+       / | \   |  \    |              ▲
+ export  |  decode ca  proxy           │
+     \   |   /     |                   │
+      capture ◀────┘     api ──────────┘ (status type)
 ```
 
 | Package | One-line purpose |
@@ -25,6 +25,7 @@ How the packages depend on each other (arrows mean "imports"):
 | [`decode/`](decode/README.md) | Undoes gzip/deflate/brotli/zstd so bodies can be displayed |
 | [`netinfo/`](netinfo/README.md) | Finds this machine's LAN IPs and picks the one to show QA |
 | [`config/`](config/README.md) | Loads/saves `config.json` (port, settings, device names) |
+| [`update/`](update/README.md) | Self-update from GitHub Releases: signed manifest, download, swap, relaunch |
 | [`e2e/`](e2e/README.md) | End-to-end test that runs a real Dart/Dio client through the proxy |
 
 Start with `proxy/` and `capture/`; everything else serves them. The big picture is in

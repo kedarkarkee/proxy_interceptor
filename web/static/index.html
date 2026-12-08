@@ -24,6 +24,17 @@
   </button>
 </header>
 
+<div class="update-banner" id="updateBanner" hidden>
+  <span class="update-icon">⬆</span>
+  <span id="updateText"></span>
+  <span class="update-progress" id="updateProgress" hidden><span id="updateBar"></span></span>
+  <span class="spacer"></span>
+  <button class="link-btn" id="updateNotesBtn">What's new</button>
+  <button class="btn small primary" id="updateInstallBtn">Update &amp; restart</button>
+  <button class="btn small" id="updateDownloadBtn">Download</button>
+  <button class="link-btn" id="updateLaterBtn">Later</button>
+</div>
+<div class="update-notes" id="updateNotes" hidden></div>
 <main>
   <!-- ======================= SETUP ======================= -->
   <section id="view-setup" class="view">
@@ -158,6 +169,8 @@
     </label>
     <div class="error-box" id="settingsError" hidden></div>
     <p class="hint" id="aboutLine"></p>
+    <div class="update-row"><span class="hint" id="updateSettingsText"></span>
+      <button class="btn small" type="button" id="checkUpdatesBtn">Check for updates</button></div>
     <div class="dlg-actions">
       <button class="btn" value="cancel" formnovalidate>Cancel</button>
       <button class="btn primary" id="saveSettings" value="save">Save</button>

@@ -29,6 +29,7 @@ import (
 	"proxyinterceptor/internal/export"
 	"proxyinterceptor/internal/netinfo"
 	"proxyinterceptor/internal/proxy"
+	"proxyinterceptor/internal/update"
 )
 
 // Desktop exposes native features when running inside the desktop window.
@@ -51,6 +52,8 @@ type Server struct {
 	Desktop   Desktop
 	UIURL     string       // URL of the local UI server, shown for "open in browser"
 	Log       *slog.Logger // optional; requests are logged at debug level
+	Updater   Updater      // optional; nil disables the update endpoints
+	Quit      func()       // ends the app (used after installing an update)
 
 	mu       sync.Mutex
 	cfg      config.Config
@@ -142,6 +145,7 @@ func (s *Server) routes() {
 	m.HandleFunc("POST /api/clipboard", s.handleClipboard)
 	m.HandleFunc("POST /api/open", s.handleOpen)
 	m.HandleFunc("GET /api/qr", s.handleQR)
+	s.updateRoutes()
 
 	if s.Static != nil {
 		m.Handle("GET /", http.FileServerFS(s.Static))
@@ -209,6 +213,7 @@ type statusResponse struct {
 	Entries         int               `json:"entries"`
 	Paused          bool              `json:"paused"`
 	ConfigDir       string            `json:"configDir"`
+	Update          *update.Status    `json:"update,omitempty"`
 }
 
 // clientView is a device plus its display name.
@@ -296,6 +301,7 @@ func (s *Server) handleStatus(w http.ResponseWriter, r *http.Request) {
 		Entries:         s.Store.Len(),
 		Paused:          s.Store.Paused(),
 		ConfigDir:       s.ConfigDir,
+		Update:          s.updateStatus(),
 	})
 }
 

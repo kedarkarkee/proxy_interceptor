@@ -21,6 +21,7 @@ import (
 	"proxyinterceptor/internal/config"
 	"proxyinterceptor/internal/netinfo"
 	"proxyinterceptor/internal/proxy"
+	"proxyinterceptor/internal/update"
 	"proxyinterceptor/web"
 )
 
@@ -32,18 +33,34 @@ type appOptions struct {
 	noAutostart bool
 	configDir   string
 	verbose     bool
+	afterUpdate bool
 }
 
 // app holds everything shared by the desktop and headless front ends.
 type app struct {
-	opts  appOptions
-	log   *slog.Logger
-	store *capture.Store
-	ca    *ca.CA
-	proxy *proxy.Proxy
-	api   *api.Server
-	ui    *http.Server
-	uiURL string
+	opts    appOptions
+	log     *slog.Logger
+	store   *capture.Store
+	ca      *ca.CA
+	proxy   *proxy.Proxy
+	api     *api.Server
+	ui      *http.Server
+	uiURL   string
+	updater *update.Updater
+}
+
+// waitForPort retries listen-style operations right after an update, while
+// the previous version may still be shutting down and holding the ports.
+func (a *app) retryAfterUpdate(fn func() error) error {
+	err := fn()
+	if !a.opts.afterUpdate {
+		return err
+	}
+	for i := 0; err != nil && i < 40; i++ {
+		time.Sleep(250 * time.Millisecond)
+		err = fn()
+	}
+	return err
 }
 
 func newApp(opts appOptions) (*app, error) {
@@ -87,7 +104,12 @@ func newApp(opts appOptions) (*app, error) {
 		Static:    web.Static(),
 		Log:       log,
 	}, cfg)
-	return &app{opts: opts, log: log, store: store, ca: authority, proxy: p, api: srv}, nil
+	update.CleanupOld() // remove the previous version parked by the last update
+	upd := update.New(version, opts.afterUpdate)
+	srv.Updater = upd
+	a := &app{opts: opts, log: log, store: store, ca: authority, proxy: p, api: srv, updater: upd}
+	srv.Quit = func() { a.shutdown(); os.Exit(0) } // desktop mode replaces this
+	return a, nil
 }
 
 // startUI serves the UI/API on loopback. If the preferred address is taken
@@ -101,7 +123,8 @@ func (a *app) startUI() error {
 	if ip := net.ParseIP(host); host != "localhost" && (ip == nil || !ip.IsLoopback()) {
 		return fmt.Errorf("--ui-addr must be a loopback address (the UI has no authentication)")
 	}
-	ln, err := net.Listen("tcp", addr)
+	var ln net.Listener
+	err = a.retryAfterUpdate(func() (e error) { ln, e = net.Listen("tcp", addr); return })
 	if err != nil {
 		ln, err = net.Listen("tcp", net.JoinHostPort(host, "0"))
 		if err != nil {
@@ -119,7 +142,7 @@ func (a *app) autostart() {
 	if a.opts.noAutostart {
 		return
 	}
-	if err := a.api.StartProxy(0); err != nil {
+	if err := a.retryAfterUpdate(func() error { return a.api.StartProxy(0) }); err != nil {
 		a.log.Warn("proxy did not start", "err", err)
 	}
 }
@@ -138,6 +161,7 @@ func runHeadless(a *app) error {
 		return err
 	}
 	a.autostart()
+	go a.updater.Run(context.Background())
 	fmt.Println("Proxy Interceptor", version)
 	if addr, ok := a.proxy.Addr().(*net.TCPAddr); ok && a.proxy.Running() {
 		fmt.Printf("Proxy listening on port %d. Point clients at one of:\n", addr.Port)

@@ -23,6 +23,7 @@ func main() {
 	flag.BoolVar(&opts.noAutostart, "no-autostart", false, "do not start the proxy at launch")
 	flag.StringVar(&opts.configDir, "config-dir", "", "directory for the CA and settings (default: OS config dir)")
 	flag.BoolVar(&opts.verbose, "v", false, "verbose logging to stderr")
+	flag.BoolVar(&opts.afterUpdate, "after-update", false, "internal: set by the updater when relaunching the new version")
 	showVersion := flag.Bool("version", false, "print version and exit")
 	flag.Parse()
 

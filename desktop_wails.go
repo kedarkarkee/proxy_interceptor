@@ -80,7 +80,10 @@ func runDesktop(a *app) error {
 		},
 		OnStartup: func(ctx context.Context) {
 			d.ctx.Store(&ctx)
-			a.autostart()
+			a.api.Quit = func() { wruntime.Quit(ctx) }
+			// Async: right after an update the old instance may still hold the port.
+			go a.autostart()
+			go a.updater.Run(ctx)
 		},
 		OnShutdown: func(context.Context) { a.shutdown() },
 		Mac: &mac.Options{
